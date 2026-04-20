@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Xpense — Live Expense Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #0c0c10;
+    --bg2: #13131a;
+    --bg3: #1c1c26;
+    --glass: rgba(255,255,255,0.04);
+    --glass-border: rgba(255,255,255,0.08);
+    --glass-hover: rgba(255,255,255,0.07);
+    --amber: #f59e0b;
+    --amber-glow: rgba(245,158,11,0.25);
+    --teal: #10b981;
+    --pink: #ec4899;
+    --indigo: #6366f1;
+    --purple: #8b5cf6;
+    --red: #ef4444;
+    --slate: #64748b;
+    --text: #f1f0f5;
+    --text2: #9190a0;
+    --text3: #5a5970;
+    --radius: 16px;
+    --radius-sm: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    top: -200px; left: -200px;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(245,158,11,0.06) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+    animation: drift1 12s ease-in-out infinite alternate;
+  }
+  body::after {
+    content: '';
+    position: fixed;
+    bottom: -100px; right: -100px;
+    width: 500px; height: 500px;
+    background: radial-gradient(circle, rgba(16,185,129,0.05) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+    animation: drift2 15s ease-in-out infinite alternate;
+  }
+  @keyframes drift1 { from { transform: translate(0,0); } to { transform: translate(60px,80px); } }
+  @keyframes drift2 { from { transform: translate(0,0); } to { transform: translate(-40px,-60px); } }
+
+  .wrap { position: relative; z-index: 1; max-width: 1280px; margin: 0 auto; padding: 24px 20px; }
+
+  /* HEADER */
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 28px; flex-wrap: wrap; gap: 12px;
+  }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-icon {
+    width: 40px; height: 40px; border-radius: 12px;
+    background: linear-gradient(135deg, #f59e0b, #ef4444);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; box-shadow: 0 0 20px rgba(245,158,11,0.4);
+  }
+  .logo-name { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+  .logo-name span { color: var(--amber); }
+  .logo-sub { font-size: 11px; color: var(--text3); margin-top: 1px; }
+  .header-right { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .live-badge {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.2);
+    border-radius: 20px; padding: 5px 12px; font-size: 12px; color: var(--teal); font-weight: 500;
+  }
+  .live-dot {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--teal);
+    animation: pulse-dot 1.5s ease-in-out infinite;
+  }
+  @keyframes pulse-dot {
+    0%,100% { box-shadow: 0 0 0 0 rgba(16,185,129,0.6); }
+    50% { box-shadow: 0 0 0 5px rgba(16,185,129,0); }
+  }
+  .month-label { font-size: 13px; color: var(--text2); font-weight: 500; }
+  .budget-input-wrap { display: flex; align-items: center; gap: 8px; }
+  .budget-input-wrap label { font-size: 12px; color: var(--text3); }
+  .budget-input-wrap input {
+    background: var(--glass); border: 1px solid var(--glass-border); border-radius: var(--radius-sm);
+    color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 600;
+    padding: 6px 12px; width: 110px; outline: none; transition: border 0.2s;
+  }
+  .budget-input-wrap input:focus { border-color: var(--amber); }
+
+  /* METRIC CARDS */
+  .metrics { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 14px; margin-bottom: 22px; }
+  .metric-card {
+    background: var(--glass); border: 1px solid var(--glass-border); border-radius: var(--radius);
+    padding: 18px 16px; position: relative; overflow: hidden;
+    transition: transform 0.2s, border-color 0.2s, background 0.2s;
+    animation: fadeUp 0.5s ease both;
+  }
+  .metric-card:hover { transform: translateY(-3px); background: var(--glass-hover); border-color: rgba(255,255,255,0.13); }
+  .metric-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent, var(--amber)), transparent);
+    opacity: 0.6;
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(22px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .metric-card:nth-child(1) { animation-delay: 0.05s; }
+  .metric-card:nth-child(2) { animation-delay: 0.1s; }
+  .metric-card:nth-child(3) { animation-delay: 0.15s; }
+  .metric-card:nth-child(4) { animation-delay: 0.2s; }
+  .metric-card:nth-child(5) { animation-delay: 0.25s; }
+  .metric-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 10px; font-weight: 600; }
+  .metric-value { font-family: 'Syne', sans-serif; font-size: 24px; font-weight: 700; line-height: 1; }
+  .metric-sub { font-size: 11px; color: var(--text3); margin-top: 6px; }
+  .metric-icon { position: absolute; top: 16px; right: 16px; font-size: 18px; opacity: 0.3; }
+
+  /* BUDGET BAR */
+  .budget-bar-section {
+    background: var(--glass); border: 1px solid var(--glass-border); border-radius: var(--radius);
+    padding: 18px 22px; margin-bottom: 22px; animation: fadeUp 0.5s 0.3s ease both;
+  }
+  .budget-bar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .budget-bar-title { font-size: 13px; font-weight: 600; color: var(--text2); }
+  .budget-bar-pct { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700; }
+  .budget-bar-track {
+    height: 10px; background: rgba(255,255,255,0.06); border-radius: 99px; overflow: hidden;
+  }
+  .budget-bar-fill {
+    height: 100%; border-radius: 99px; transition: width 0.6s cubic-bezier(.4,0,.2,1), background 0.6s;
+    background: var(--teal);
+    box-shadow: 0 0 12px rgba(16,185,129,0.5);
+  }
+  .budget-bar-labels { display: flex; justify-content: space-between; margin-top: 8px; font-size: 11px; color: var(--text3); }
+
+  /* MAIN GRID */
+  .main-grid { display: grid; grid-template-columns: 1fr 340px; gap: 18px; margin-bottom: 18px; }
+
+  /* CHART CARDS */
+  .chart-card {
+    background: var(--glass); border: 1px solid var(--glass-border); border-radius: var(--radius);
+    padding: 20px 22px; animation: fadeUp 0.5s 0.35s ease both;
+  }
+  .chart-card-title { font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700; margin-bottom: 16px; color: var(--text); }
+  .bar-wrap { position: relative; height: 220px; }
+  .donut-wrap-outer { position: relative; display: flex; align-items: center; justify-content: center; height: 190px; }
+  .donut-center-label {
+    position: absolute; text-align: center; pointer-events: none;
+  }
+  .donut-center-label .dv { font-family: 'Syne', sans-serif; font-size: 19px; font-weight: 700; }
+  .donut-center-label .dl { font-size: 10px; color: var(--text3); margin-top: 2px; }
+
+  /* LEGEND */
+  .legend-list { margin-top: 14px; display: flex; flex-direction: column; gap: 7px; }
+  .legend-row { display: flex; align-items: center; justify-content: space-between; font-size: 12px; }
+  .legend-left { display: flex; align-items: center; gap: 8px; color: var(--text2); }
+  .legend-dot { width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; }
+  .legend-pct { font-size: 10px; color: var(--text3); margin-left: 4px; }
+  .legend-val { font-weight: 600; color: var(--text); font-size: 12px; }
+
+  /* BOTTOM GRID */
+  .bottom-grid { display: grid; grid-template-columns: 1fr 380px; gap: 18px; }
+
+  /* TRANSACTION FEED */
+  .feed-card {
+    background: var(--glass); border: 1px solid var(--glass-border); border-radius: var(--radius);
+    padding: 20px 22px; animation: fadeUp 0.5s 0.4s ease both;
+  }
+  .feed-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .feed-title { font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700; }
+  .filter-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .chip {
+    font-size: 11px; padding: 4px 11px; border-radius: 99px;
+    border: 1px solid var(--glass-border); background: var(--glass);
+    color: var(--text2); cursor: pointer; transition: all 0.2s; font-weight: 500;
+  }
+  .chip:hover { border-color: rgba(255,255,255,0.2); color: var(--text); }
+  .chip.active { background: var(--amber); border-color: var(--amber); color: #000; font-weight: 600; }
+  .feed-list { max-height: 300px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--bg3) transparent; }
+  .feed-empty { text-align: center; padding: 2.5rem 0; color: var(--text3); font-size: 13px; }
+  .feed-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.04);
+    animation: slideIn 0.3s ease both;
+    transition: max-height 0.3s ease, opacity 0.3s ease, padding 0.3s ease;
+    overflow: hidden;
+  }
+  .feed-item:last-child { border-bottom: none; }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(16px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  .feed-item.new-item { animation: newGlow 1.2s ease both; }
+  @keyframes newGlow {
+    0% { background: rgba(245,158,11,0.12); border-radius: 8px; }
+    100% { background: transparent; }
+  }
+  .feed-item-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .feed-icon {
+    width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 16px;
+  }
+  .feed-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+  .feed-meta { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+  .feed-cat-pill {
+    font-size: 10px; padding: 2px 7px; border-radius: 99px; font-weight: 600;
+    background: rgba(255,255,255,0.06); color: var(--text3);
+  }
+  .feed-date { font-size: 10px; color: var(--text3); }
+  .feed-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .feed-amount { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; }
+  .feed-del {
+    background: none; border: none; color: var(--text3); cursor: pointer; font-size: 12px;
+    opacity: 0; transition: opacity 0.2s, color 0.2s; padding: 4px 6px; border-radius: 6px;
+  }
+  .feed-item:hover .feed-del { opacity: 1; }
+  .feed-del:hover { color: var(--red); background: rgba(239,68,68,0.1); }
+
+  /* ADD EXPENSE PANEL */
+  .add-panel {
+    background: var(--glass); border: 1px solid var(--glass-border); border-radius: var(--radius);
+    padding: 20px 22px; animation: fadeUp 0.5s 0.45s ease both;
+  }
+  .add-panel-title { font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700; margin-bottom: 16px; }
+  .quick-adds { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 16px; }
+  .quick-btn {
+    font-size: 11px; padding: 5px 11px; border-radius: 99px;
+    border: 1px solid var(--glass-border); background: var(--glass);
+    color: var(--text2); cursor: pointer; transition: all 0.2s; font-family: 'DM Sans', sans-serif;
+  }
+  .quick-btn:hover {
+    border-color: var(--amber); color: var(--amber);
+    box-shadow: 0 0 10px var(--amber-glow);
+    transform: scale(1.04);
+  }
+  .quick-btn:active { transform: scale(0.97); }
+  .field-group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .field-group.full { grid-template-columns: 1fr; }
+  .field label { font-size: 11px; color: var(--text3); display: block; margin-bottom: 5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+  .field input, .field select {
+    width: 100%; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: var(--radius-sm); color: var(--text); font-family: 'DM Sans', sans-serif;
+    font-size: 13px; padding: 9px 12px; outline: none; transition: border 0.2s, box-shadow 0.2s;
+    -webkit-appearance: none;
+  }
+  .field input:focus, .field select:focus {
+    border-color: var(--amber); box-shadow: 0 0 0 3px var(--amber-glow);
+  }
+  .field select option { background: #1c1c26; }
+  .add-btn {
+    width: 100%; padding: 11px; border-radius: var(--radius-sm); border: none;
+    background: linear-gradient(135deg, #f59e0b, #ef4444);
+    color: #000; font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700;
+    cursor: pointer; margin-top: 4px; transition: all 0.2s;
+    box-shadow: 0 0 20px rgba(245,158,11,0.3);
+  }
+  .add-btn:hover { box-shadow: 0 0 30px rgba(245,158,11,0.5); transform: translateY(-1px); }
+  .add-btn:active { transform: scale(0.98); }
+  .add-success {
+    animation: successFlash 0.5s ease;
+  }
+  @keyframes successFlash {
+    0% { box-shadow: 0 0 0 0 rgba(16,185,129,0.8); }
+    50% { box-shadow: 0 0 0 12px rgba(16,185,129,0); }
+    100% { box-shadow: 0 0 20px rgba(245,158,11,0.3); }
+  }
+
+  /* CAT BREAKDOWN TABLE */
+  .cat-table { width: 100%; margin-top: 14px; }
+  .cat-row { display: flex; align-items: center; gap: 10px; padding: 7px 6px; border-radius: 8px; transition: background 0.15s; }
+  .cat-row:hover { background: rgba(255,255,255,0.04); }
+  .cat-row-name { font-size: 12px; color: var(--text2); width: 90px; flex-shrink: 0; display: flex; align-items: center; gap: 6px; }
+  .cat-mini-bar-track { flex: 1; height: 4px; background: rgba(255,255,255,0.06); border-radius: 99px; overflow: hidden; }
+  .cat-mini-bar-fill { height: 100%; border-radius: 99px; transition: width 0.5s ease; }
+  .cat-row-amt { font-size: 12px; font-weight: 600; color: var(--text); width: 60px; text-align: right; flex-shrink: 0; }
+  .cat-row-pct { font-size: 10px; color: var(--text3); width: 32px; text-align: right; flex-shrink: 0; }
+
+  @media (max-width: 900px) {
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+    .main-grid, .bottom-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 480px) {
+    .metrics { grid-template-columns: 1fr 1fr; }
+    .feed-name { max-width: 100px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="logo">
+      <div class="logo-icon">💸</div>
+      <div>
+        <div class="logo-name">X<span>pense</span></div>
+        <div class="logo-sub">Personal Finance Tracker</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="live-badge"><div class="live-dot"></div> Live</div>
+      <div class="month-label" id="monthLabel"></div>
+      <div class="budget-input-wrap">
+        <label>Budget ₹</label>
+        <input type="number" id="budgetInput" value="30000" min="1" placeholder="Monthly budget" />
+      </div>
+    </div>
+  </div>
+
+  <!-- METRIC CARDS -->
+  <div class="metrics">
+    <div class="metric-card" style="--accent: var(--amber)">
+      <div class="metric-icon">💰</div>
+      <div class="metric-label">Total Spent</div>
+      <div class="metric-value" id="mTotal" style="color: var(--amber)">₹0</div>
+      <div class="metric-sub" id="mTxCount">0 transactions</div>
+    </div>
+    <div class="metric-card" style="--accent: var(--teal)">
+      <div class="metric-icon">🎯</div>
+      <div class="metric-label">Remaining</div>
+      <div class="metric-value" id="mRemaining" style="color: var(--teal)">₹30,000</div>
+      <div class="metric-sub" id="mRemainingPct">of budget</div>
+    </div>
+    <div class="metric-card" style="--accent: var(--pink)">
+      <div class="metric-icon">📈</div>
+      <div class="metric-label">Biggest Expense</div>
+      <div class="metric-value" id="mBiggest" style="color: var(--pink)">₹0</div>
+      <div class="metric-sub" id="mBiggestName">—</div>
+    </div>
+    <div class="metric-card" style="--accent: var(--indigo)">
+      <div class="metric-icon">📅</div>
+      <div class="metric-label">Daily Average</div>
+      <div class="metric-value" id="mAvgDay" style="color: var(--indigo)">₹0</div>
+      <div class="metric-sub">per day this month</div>
+    </div>
+    <div class="metric-card" style="--accent: var(--purple)">
+      <div class="metric-icon">⚡</div>
+      <div class="metric-label">Today</div>
+      <div class="metric-value" id="mToday" style="color: var(--purple)">₹0</div>
+      <div class="metric-sub" id="mTodayCount">0 expenses today</div>
+    </div>
+  </div>
+
+  <!-- BUDGET BAR -->
+  <div class="budget-bar-section">
+    <div class="budget-bar-header">
+      <div class="budget-bar-title">Budget Usage</div>
+      <div class="budget-bar-pct" id="budgetPct" style="color: var(--teal)">0%</div>
+    </div>
+    <div class="budget-bar-track">
+      <div class="budget-bar-fill" id="budgetBarFill" style="width:0%"></div>
+    </div>
+    <div class="budget-bar-labels">
+      <span>₹0</span>
+      <span id="budgetBarMid"></span>
+      <span id="budgetBarMax">₹30,000</span>
+    </div>
+  </div>
+
+  <!-- MAIN GRID: BAR CHART + DONUT -->
+  <div class="main-grid">
+    <div class="chart-card">
+      <div class="chart-card-title">Spending — Last 14 Days</div>
+      <div class="bar-wrap"><canvas id="barChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-title">By Category</div>
+      <div class="donut-wrap-outer">
+        <canvas id="donutChart" width="170" height="170" style="max-width:170px;max-height:170px;"></canvas>
+        <div class="donut-center-label">
+          <div class="dv" id="donutTotal">₹0</div>
+          <div class="dl">total</div>
+        </div>
+      </div>
+      <div class="legend-list" id="legendList"></div>
+    </div>
+  </div>
+
+  <!-- BOTTOM GRID: FEED + ADD PANEL -->
+  <div class="bottom-grid">
+    <div class="feed-card">
+      <div class="feed-header">
+        <div class="feed-title">Transactions</div>
+        <div style="font-size:11px;color:var(--text3)" id="feedCount">0 entries</div>
+      </div>
+      <div class="filter-chips" id="filterChips"></div>
+      <div class="feed-list" id="feedList">
+        <div class="feed-empty">No expenses yet — add your first one!</div>
+      </div>
+    </div>
+
+    <div class="add-panel">
+      <div class="add-panel-title">Add Expense</div>
+      <div class="quick-adds">
+        <button class="quick-btn" onclick="quickAdd('Coffee','Food',60)">☕ Coffee ₹60</button>
+        <button class="quick-btn" onclick="quickAdd('Bus fare','Transport',20)">🚌 Bus ₹20</button>
+        <button class="quick-btn" onclick="quickAdd('Lunch','Food',120)">🍱 Lunch ₹120</button>
+        <button class="quick-btn" onclick="quickAdd('Petrol','Transport',500)">⛽ Petrol ₹500</button>
+        <button class="quick-btn" onclick="quickAdd('Groceries','Shopping',350)">🛒 Groceries ₹350</button>
+      </div>
+      <div class="field-group">
+        <div class="field">
+          <label>Description</label>
+          <input id="desc" type="text" placeholder="e.g. Dinner at hotel" />
+        </div>
+        <div class="field">
+          <label>Amount (₹)</label>
+          <input id="amount" type="number" min="1" placeholder="0" id="amount" />
+        </div>
+      </div>
+      <div class="field-group">
+        <div class="field">
+          <label>Category</label>
+          <select id="cat">
+            <option value="Food">🍽 Food</option>
+            <option value="Transport">🚗 Transport</option>
+            <option value="Shopping">🛍 Shopping</option>
+            <option value="Bills">💡 Bills</option>
+            <option value="Entertainment">🎬 Entertainment</option>
+            <option value="Health">💊 Health</option>
+            <option value="Other">📦 Other</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Date</label>
+          <input id="expDate" type="date" />
+        </div>
+      </div>
+      <div class="field-group full">
+        <div class="field">
+          <label>Note (optional)</label>
+          <input id="note" type="text" placeholder="Any note..." />
+        </div>
+      </div>
+      <button class="add-btn" id="addBtn" onclick="addExpense()">+ Add Expense</button>
+
+      <!-- CATEGORY BREAKDOWN TABLE -->
+      <div style="margin-top:18px;">
+        <div style="font-size:12px;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">Category breakdown</div>
+        <div class="cat-table" id="catTable"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const CAT = {
+  Food:         { color: '#f59e0b', icon: '🍽', bg: 'rgba(245,158,11,0.15)' },
+  Transport:    { color: '#10b981', icon: '🚗', bg: 'rgba(16,185,129,0.15)' },
+  Shopping:     { color: '#ec4899', icon: '🛍', bg: 'rgba(236,72,153,0.15)' },
+  Bills:        { color: '#6366f1', icon: '💡', bg: 'rgba(99,102,241,0.15)' },
+  Entertainment:{ color: '#8b5cf6', icon: '🎬', bg: 'rgba(139,92,246,0.15)' },
+  Health:       { color: '#ef4444', icon: '💊', bg: 'rgba(239,68,68,0.15)' },
+  Other:        { color: '#64748b', icon: '📦', bg: 'rgba(100,116,139,0.15)' },
+};
+
+let expenses = [
+  { id:1, desc:'Dinner at Saravana Bhavan', amount:380, category:'Food', date: daysAgo(0), note:'' },
+  { id:2, desc:'Metro monthly pass', amount:600, category:'Transport', date: daysAgo(1), note:'' },
+  { id:3, desc:'Electricity bill', amount:1200, category:'Bills', date: daysAgo(2), note:'April bill' },
+  { id:4, desc:'Amazon order', amount:899, category:'Shopping', date: daysAgo(3), note:'Books' },
+  { id:5, desc:'Movie tickets', amount:480, category:'Entertainment', date: daysAgo(3), note:'Pushpa 2' },
+  { id:6, desc:'Pharmacy', amount:350, category:'Health', date: daysAgo(4), note:'' },
+  { id:7, desc:'Lunch at office', amount:120, category:'Food', date: daysAgo(5), note:'' },
+  { id:8, desc:'Petrol', amount:1000, category:'Transport', date: daysAgo(6), note:'' },
+  { id:9, desc:'Grocery shopping', amount:1850, category:'Shopping', date: daysAgo(7), note:'Big basket' },
+  { id:10, desc:'Coffee x4', amount:240, category:'Food', date: daysAgo(8), note:'' },
+  { id:11, desc:'Internet bill', amount:799, category:'Bills', date: daysAgo(9), note:'' },
+  { id:12, desc:'Weekend getaway misc', amount:2200, category:'Other', date: daysAgo(10), note:'' },
+];
+let nextId = 13;
+let activeFilter = 'All';
+
+function daysAgo(n) {
+  const d = new Date(); d.setDate(d.getDate() - n);
+  return d.toISOString().slice(0,10);
+}
+
+function todayStr() { return new Date().toISOString().slice(0,10); }
+
+function fmt(n) { return '₹' + Math.round(n).toLocaleString('en-IN'); }
+
+// Set defaults
+document.getElementById('expDate').value = todayStr();
+const now = new Date();
+document.getElementById('monthLabel').textContent = now.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+document.getElementById('budgetBarMid').textContent = fmt(parseInt(document.getElementById('budgetInput').value) / 2);
+document.getElementById('budgetInput').addEventListener('input', () => { updateDashboard(); });
+
+// ---- CHARTS ----
+let barChart, donutChart;
+
+function initCharts() {
+  barChart = new Chart(document.getElementById('barChart'), {
+    type: 'bar',
+    data: { labels: [], datasets: [{ data: [], backgroundColor: [], borderRadius: 5, borderSkipped: false }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => fmt(c.raw) }, backgroundColor: '#1c1c26', titleColor: '#9190a0', bodyColor: '#f1f0f5', borderColor: 'rgba(255,255,255,0.08)', borderWidth: 1 } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#5a5970', font: { size: 10, family: 'DM Sans' } } },
+        y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#5a5970', font: { size: 10 }, callback: v => '₹'+v } }
+      },
+      animation: { duration: 600, easing: 'easeOutQuart' }
+    }
+  });
+
+  donutChart = new Chart(document.getElementById('donutChart'), {
+    type: 'doughnut',
+    data: { labels: [], datasets: [{ data: [], backgroundColor: [], borderWidth: 2, borderColor: '#13131a', hoverBorderColor: '#13131a' }] },
+    options: {
+      responsive: false, cutout: '68%',
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.label + ': ' + fmt(c.raw) }, backgroundColor: '#1c1c26', titleColor: '#9190a0', bodyColor: '#f1f0f5', borderColor: 'rgba(255,255,255,0.08)', borderWidth: 1 } },
+      animation: { animateRotate: true, duration: 700 }
+    }
+  });
+}
+
+// ---- FILTER CHIPS ----
+function renderChips() {
+  const cats = ['All', ...Object.keys(CAT)];
+  document.getElementById('filterChips').innerHTML = cats.map(c =>
+    `<div class="chip${activeFilter===c?' active':''}" onclick="setFilter('${c}')">${c==='All'?'All':CAT[c].icon+' '+c}</div>`
+  ).join('');
+}
+
+function setFilter(f) { activeFilter = f; renderChips(); renderFeed(); }
+
+// ---- FEED ----
+function renderFeed(newId) {
+  const filtered = activeFilter === 'All' ? expenses : expenses.filter(e => e.category === activeFilter);
+  const recent = [...filtered].reverse();
+  document.getElementById('feedCount').textContent = filtered.length + ' entries';
+  if (!recent.length) {
+    document.getElementById('feedList').innerHTML = '<div class="feed-empty">No transactions in this category.</div>';
+    return;
+  }
+  document.getElementById('feedList').innerHTML = recent.map(e => {
+    const c = CAT[e.category];
+    const d = new Date(e.date + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+    return `<div class="feed-item${e.id===newId?' new-item':''}" id="fi-${e.id}">
+      <div class="feed-item-left">
+        <div class="feed-icon" style="background:${c.bg}">${c.icon}</div>
+        <div>
+          <div class="feed-name">${e.desc}</div>
+          <div class="feed-meta">
+            <span class="feed-cat-pill" style="color:${c.color}">${e.category}</span>
+            <span class="feed-date">${d}${e.note ? ' · '+e.note : ''}</span>
+          </div>
+        </div>
+      </div>
+      <div class="feed-right">
+        <span class="feed-amount" style="color:${c.color}">${fmt(e.amount)}</span>
+        <button class="feed-del" onclick="deleteExpense(${e.id})" title="Delete">✕</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ---- CATEGORY TABLE ----
+function renderCatTable(total) {
+  const catMap = {};
+  expenses.forEach(e => { catMap[e.category] = (catMap[e.category] || 0) + e.amount; });
+  const sorted = Object.entries(catMap).sort((a,b) => b[1]-a[1]);
+  if (!sorted.length) { document.getElementById('catTable').innerHTML = ''; return; }
+  document.getElementById('catTable').innerHTML = sorted.map(([cat, amt]) => {
+    const pct = total > 0 ? Math.round(amt/total*100) : 0;
+    const c = CAT[cat];
+    return `<div class="cat-row">
+      <div class="cat-row-name"><span>${c.icon}</span>${cat}</div>
+      <div class="cat-mini-bar-track"><div class="cat-mini-bar-fill" style="width:${pct}%;background:${c.color}"></div></div>
+      <div class="cat-row-amt">${fmt(amt)}</div>
+      <div class="cat-row-pct">${pct}%</div>
+    </div>`;
+  }).join('');
+}
+
+// ---- MAIN UPDATE ----
+function updateDashboard(newId) {
+  const budget = parseInt(document.getElementById('budgetInput').value) || 30000;
+  const total = expenses.reduce((s,e) => s+e.amount, 0);
+  const remaining = budget - total;
+  const pct = Math.min(100, Math.round(total/budget*100));
+  const today = todayStr();
+  const todayExp = expenses.filter(e => e.date === today);
+  const todayTotal = todayExp.reduce((s,e) => s+e.amount, 0);
+  const biggest = expenses.length ? expenses.reduce((a,b) => b.amount>a.amount?b:a) : null;
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate();
+  const dayOfMonth = now.getDate();
+  const avgDay = dayOfMonth > 0 ? total / dayOfMonth : 0;
+
+  // Metrics
+  document.getElementById('mTotal').textContent = fmt(total);
+  document.getElementById('mTxCount').textContent = expenses.length + ' transactions';
+  document.getElementById('mRemaining').textContent = fmt(Math.max(0, remaining));
+  document.getElementById('mRemaining').style.color = remaining < 0 ? '#ef4444' : remaining < budget*0.2 ? '#f59e0b' : '#10b981';
+  document.getElementById('mRemainingPct').textContent = pct + '% used';
+  document.getElementById('mBiggest').textContent = biggest ? fmt(biggest.amount) : '₹0';
+  document.getElementById('mBiggestName').textContent = biggest ? biggest.desc : '—';
+  document.getElementById('mAvgDay').textContent = fmt(avgDay);
+  document.getElementById('mToday').textContent = fmt(todayTotal);
+  document.getElementById('mTodayCount').textContent = todayExp.length + ' expense' + (todayExp.length!==1?'s':'') + ' today';
+
+  // Budget bar
+  const barColor = pct < 60 ? '#10b981' : pct < 85 ? '#f59e0b' : '#ef4444';
+  const barGlow = pct < 60 ? 'rgba(16,185,129,0.5)' : pct < 85 ? 'rgba(245,158,11,0.5)' : 'rgba(239,68,68,0.5)';
+  const fill = document.getElementById('budgetBarFill');
+  fill.style.width = pct + '%';
+  fill.style.background = barColor;
+  fill.style.boxShadow = `0 0 12px ${barGlow}`;
+  document.getElementById('budgetPct').textContent = pct + '%';
+  document.getElementById('budgetPct').style.color = barColor;
+  document.getElementById('budgetBarMax').textContent = fmt(budget);
+  document.getElementById('budgetBarMid').textContent = fmt(budget/2);
+  document.getElementById('donutTotal').textContent = fmt(total);
+
+  // Bar chart (last 14 days)
+  const labels = [], data = [], colors = [];
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate()-i);
+    const ds = d.toISOString().slice(0,10);
+    const dayTotal = expenses.filter(e => e.date===ds).reduce((s,e) => s+e.amount, 0);
+    labels.push(d.toLocaleDateString('en-IN',{weekday:'short',day:'numeric'}));
+    data.push(dayTotal);
+    colors.push(ds===today ? '#f59e0b' : 'rgba(255,255,255,0.1)');
+  }
+  barChart.data.labels = labels;
+  barChart.data.datasets[0].data = data;
+  barChart.data.datasets[0].backgroundColor = colors;
+  barChart.update();
+
+  // Donut
+  const catMap = {};
+  expenses.forEach(e => { catMap[e.category] = (catMap[e.category]||0)+e.amount; });
+  const sorted = Object.entries(catMap).sort((a,b) => b[1]-a[1]);
+  donutChart.data.labels = sorted.map(e=>e[0]);
+  donutChart.data.datasets[0].data = sorted.map(e=>e[1]);
+  donutChart.data.datasets[0].backgroundColor = sorted.map(e=>CAT[e[0]].color);
+  donutChart.update();
+
+  // Legend
+  document.getElementById('legendList').innerHTML = sorted.map(([cat,amt]) =>
+    `<div class="legend-row">
+      <div class="legend-left"><span class="legend-dot" style="background:${CAT[cat].color}"></span>${cat}<span class="legend-pct">${total>0?Math.round(amt/total*100):0}%</span></div>
+      <span class="legend-val">${fmt(amt)}</span>
+    </div>`
+  ).join('');
+
+  renderCatTable(total);
+  renderFeed(newId);
+}
+
+// ---- ADD ----
+function addExpense() {
+  const desc = document.getElementById('desc').value.trim();
+  const amount = parseFloat(document.getElementById('amount').value);
+  const category = document.getElementById('cat').value;
+  const date = document.getElementById('expDate').value;
+  const note = document.getElementById('note').value.trim();
+  if (!desc || !amount || amount <= 0 || !date) {
+    document.getElementById(desc?'amount':'desc').focus();
+    return;
+  }
+  const id = nextId++;
+  expenses.push({ id, desc, amount, category, date, note });
+  document.getElementById('desc').value = '';
+  document.getElementById('amount').value = '';
+  document.getElementById('note').value = '';
+  const btn = document.getElementById('addBtn');
+  btn.classList.add('add-success');
+  setTimeout(() => btn.classList.remove('add-success'), 600);
+
+  // Pulse metric card
+  const mTotal = document.getElementById('mTotal').closest('.metric-card');
+  mTotal.style.transform = 'scale(1.05)';
+  setTimeout(() => mTotal.style.transform = '', 300);
+
+  updateDashboard(id);
+}
+
+function quickAdd(desc, category, amount) {
+  expenses.push({ id: nextId++, desc, amount, category, date: todayStr(), note: '' });
+  updateDashboard(nextId-1);
+}
+
+function deleteExpense(id) {
+  const el = document.getElementById('fi-'+id);
+  if (el) { el.style.opacity = '0'; el.style.maxHeight = '0'; el.style.padding = '0'; }
+  setTimeout(() => {
+    expenses = expenses.filter(e => e.id !== id);
+    updateDashboard();
+  }, 300);
+}
+
+// Keyboard shortcuts
+document.getElementById('amount').addEventListener('keydown', e => { if (e.key==='Enter') addExpense(); });
+document.getElementById('desc').addEventListener('keydown', e => { if (e.key==='Enter') document.getElementById('amount').focus(); });
+
+// Init
+initCharts();
+renderChips();
+updateDashboard();
+</script>
+</body>
+</html>
